@@ -8,6 +8,15 @@ import (
 
 // Lab 2A -------------------------------------------------------------------
 
+func TestSinglePeerElectionAndCommit(t *testing.T) {
+	cfg := makeConfig(t, 1)
+	cfg.start(0)
+	index, _ := cfg.startOnLeader(42)
+	if !cfg.waitApplied(index, 42, 1, time.Second) {
+		t.Fatal("single peer did not apply its command")
+	}
+}
+
 func TestInitialElection(t *testing.T) {
 	cfg := makeConfig(t, 3)
 	for i := 0; i < 3; i++ {
