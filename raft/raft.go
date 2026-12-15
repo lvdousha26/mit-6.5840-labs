@@ -287,6 +287,14 @@ func (rf *Raft) startElection() {
 	rf.persistLocked()
 	rf.resetElectionLocked()
 
+	// A single peer already has a majority from its own vote.
+	if len(rf.peers) == 1 {
+		rf.becomeLeaderLocked()
+		rf.advanceCommitLocked()
+		rf.mu.Unlock()
+		return
+	}
+
 	term := rf.currentTerm
 	args := RequestVoteArgs{
 		Term:         term,
@@ -366,6 +374,11 @@ func (rf *Raft) replicate() {
 		rf.mu.Unlock()
 		return
 	}
+	if len(rf.peers) == 1 {
+		rf.advanceCommitLocked()
+		rf.mu.Unlock()
+		return
+	}
 	term := rf.currentTerm
 	commit := rf.commitIndex
 	me := rf.me
@@ -438,7 +451,10 @@ func (rf *Raft) sendAppendEntries(peer int, args *AppendEntriesArgs) {
 	if match+1 > rf.nextIndex[peer] {
 		rf.nextIndex[peer] = match + 1
 	}
+	rf.advanceCommitLocked()
+}
 
+func (rf *Raft) advanceCommitLocked() {
 	// Figure 8: only an entry from the current term can be committed by
 	// counting replicas. Older entries become committed implicitly because
 	// committing a later index commits everything before it.
